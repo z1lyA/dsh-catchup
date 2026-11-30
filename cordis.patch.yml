@@ -10,7 +10,7 @@
         maxInputBytes: 24000    # head + sampled middle + tail of the whole session
         minNewTurns: 2          # regenerate only after this many new human turns
         maxAgeMs: 600000        # ...or when the cached digest is older than 10 min
-        cooldownMs: 30000       # after a failure, wait before trying again
+        cooldownMs: 5000        # a failed read retries on the next hover, not in 30s
         # CNY per million tokens. Defaults: models.dev list price for DeepSeek
         # V4.1 Flash (USD 0.6 in / 3.6 out) at 1 USD ≈ 6.67 CNY, off-peak.
         # Weekday 09:00-12:00 and 14:00-18:00 Beijing time bill double.
