@@ -62,7 +62,7 @@ function makeCtx(sessions) {
       stream: (options) => {
         state.calls.push(options)
         const answer = state.nextAnswer === undefined
-          ? '{"intro":"做并表","now":"跑完了，卡在映射。","open":["等你定映射口径","确认后我补剩下 6 个字段"]}'
+          ? '{"card":{"what":"给 31 省并表","doing":"补台账字段","state":"卡在映射口径"}}'
           : state.nextAnswer
         return (async function* () {
           if (state.nextAnswer === '') {
@@ -123,18 +123,19 @@ check('apply() registers one GET route under /api', () => {
 
 console.log('\nthe first question')
 
-await checkAsync('answers with the two sentences and the reported usage', async () => {
+await checkAsync('answers with the three sentences and the reported usage', async () => {
   const res = await call('http://x/api/session-digest?sessionId=s1')
   assert.equal(res.status, 200, res.raw)
-  assert.equal(res.body.intro, '做并表')
-  assert.equal(res.body.now, '跑完了，卡在映射。')
+  assert.deepEqual(res.body.card, { what: '给 31 省并表', doing: '补台账字段', state: '卡在映射口径' })
   assert.deepEqual(res.body.usage, { input: 3800, output: 120 })
   assert.equal(res.body.coveredThroughSeq, 42)
 })
 
-await checkAsync('carries what is waiting on the human, straight from the answer', async () => {
+await checkAsync('says nothing it was not asked for — no intro, no now, no open', async () => {
   const res = await call('http://x/api/session-digest?sessionId=s1')
-  assert.deepEqual(res.body.open, ['等你定映射口径', '确认后我补剩下 6 个字段'])
+  for (const field of ['intro', 'now', 'open']) {
+    assert.equal(Object.prototype.hasOwnProperty.call(res.body, field), false, 'the record must not carry ' + field)
+  }
 })
 
 await checkAsync('prices the call from the configured rate', async () => {
@@ -152,7 +153,7 @@ await checkAsync('adds this call to a running total the panel can show', async (
   assert.equal(res.body.totals.output, 120)
 })
 
-check('the model was asked for the three fields, with the session\'s own route', () => {
+check('the model was asked for one card, with the session\'s own route', () => {
   assert.equal(state.calls.length >= 1, true)
   const options = state.calls[0]
   assert.equal(options.provider, 'wb-proxy')
@@ -160,8 +161,9 @@ check('the model was asked for the three fields, with the session\'s own route',
   assert.equal(options.maxTokens, 2200, 'the cap covers reasoning but no longer overshoots')
   assert.equal(options.temperature, 0)
   assert.ok(typeof options.system === 'string' && options.system.length > 20)
+  assert.ok(options.system.includes('"card"'), 'the prompt must ask for the card object')
   for (const field of ['"intro"', '"now"', '"open"']) {
-    assert.ok(options.system.includes(field), 'the system prompt must ask for ' + field)
+    assert.equal(options.system.includes(field), false, 'the prompt must not ask for ' + field)
   }
   assert.equal(options.messages.length, 1)
   assert.equal(options.messages[0].role, 'user')
@@ -298,14 +300,14 @@ await checkAsync('a provider error surfaces its message', async () => {
 
 await checkAsync('hitting the token cap is only fatal when the answer did not survive it', async () => {
   // A complete object that happened to end at the cap is usable; a cut-off one is not.
-  state.nextAnswer = '{"intro":"做并表","now":"跑完了，卡在映射。"}'
+  state.nextAnswer = '{"card":{"what":"做并表","doing":"补字段","state":"卡在映射"}}'
   state.finishKind = 'max-tokens'
   sessions.s4 = makeSession('s4', 11, [userMsg('看看'), botMsg('好')])
   const ok = await call('http://x/api/session-digest?sessionId=s4')
   assert.equal(ok.status, 200, ok.raw)
-  assert.equal(ok.body.now, '跑完了，卡在映射。')
+  assert.equal(ok.body.card.state, '卡在映射')
 
-  state.nextAnswer = '{"intro":"做并表","now":"跑完'
+  state.nextAnswer = '{"card":{"what":"做并表","doing":"补字段","state":"卡在'
   sessions.s5 = makeSession('s5', 12, [userMsg('看看'), botMsg('好')])
   const cut = await call('http://x/api/session-digest?sessionId=s5')
   assert.equal(cut.status, 500)

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Catch up",
-    "description": "A right-column panel for the session you just switched to: what it is, where it stopped, and what waits on you. Select a line to quote it into the composer.",
+    "description": "Three sentences in a session row's hover card: what this is, what is happening, how it stands. Silent while passing; read only when you stay.",
     "detail": "docs/DETAIL.md"
   }
 }

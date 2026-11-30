@@ -1,9 +1,9 @@
 {
   "name": "dsh-catchup",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "右侧栏「接上」：切回一个会话之前，先看清它停在哪、有没有事等你拍板。零模型调用。",
+  "description": "把会话行的悬浮卡片变成三句话：这是什么、在干什么、现在如何。",
   "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "session", "sidebar"],
   "license": "MIT",
   "author": "Ziz1",
