@@ -6,7 +6,7 @@
  *
  *   node test/host.test.mjs
  */
-import { mkdtempSync, existsSync, readdirSync } from 'node:fs'
+import { mkdtempSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -222,6 +222,18 @@ await checkAsync('feeds the whole arc, not only the tail', async () => {
   assert.ok(material.includes('[中途]'), 'a middle sample must be in the material')
   // and it must stay within the byte budget
   assert.ok(Buffer.byteLength(material, 'utf8') <= 24000)
+})
+
+await checkAsync('a cache written by the tab-era version is recomputed, not served', async () => {
+  const file = join(home, 'cache', 'dsh-catchup', 's1.json')
+  writeFileSync(file, JSON.stringify({
+    intro: '旧版介绍', now: '旧版现状', open: [], coveredThroughSeq: 43, coveredTurns: 2, at: Date.now(),
+  }), 'utf8')
+  const before = state.calls.length
+  const res = await call('http://x/api/session-digest?sessionId=s1')
+  assert.equal(res.status, 200, res.raw)
+  assert.equal(state.calls.length, before + 1, 'a record with no card must be recomputed')
+  assert.equal(res.body.card.what, '给 31 省并表')
 })
 
 console.log('\nbad input')
