@@ -461,6 +461,11 @@ check('the stylesheet is prefix-scoped, not global', () => {
     if (!chunk.includes('{')) continue
     const selector = chunk.split('{')[0].trim()
     if (selector === '') continue
+    // Keyframes are global by nature; require the name to carry our prefix instead.
+    if (selector.startsWith('@keyframes')) {
+      assert.ok(selector.includes('dsh-catchup-') || selector.includes('cu-'), 'keyframes must be prefixed: ' + selector)
+      continue
+    }
     assert.ok(selector.startsWith('.dsh-catchup'), 'unscoped rule would leak into the host UI: ' + selector.slice(0, 60))
   }
 })
