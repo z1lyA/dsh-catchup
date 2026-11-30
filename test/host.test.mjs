@@ -229,9 +229,41 @@ await checkAsync('no sessionId is a 400', async () => {
   assert.equal(res.status, 400)
 })
 
-await checkAsync('an unknown session is a 404', async () => {
+await checkAsync('an unknown session fails loudly instead of pretending', async () => {
   const res = await call('http://x/api/session-digest?sessionId=nope')
-  assert.equal(res.status, 404)
+  assert.equal(res.status, 500)
+  assert.ok(res.raw.length > 0, res.raw)
+})
+
+await checkAsync('a session that is not open is digested from the projection cache, no log replay', async () => {
+  const cold = makeCtx({})
+  cold.state.nextAnswer = undefined
+  cold.ctx.get = (name) => {
+    if (name === 'sessionQuery') {
+      return { listSessions: async () => [{ header: { id: 'cold1' } }] }
+    }
+    if (name === 'sessionProjectionCache') {
+      return {
+        cachedSnapshot: () => ({
+          values: {
+            title: '并表',
+            turnOutline: [{ turn: 1, seq: 3, prompt: '把 31 省并成一张表', response: '并完了，卡在映射口径。' }],
+            todos: [{ content: '补 6 个字段', status: 'pending' }],
+          },
+        }),
+      }
+    }
+    return undefined
+  }
+  cold.ctx.sessions.list = () => [sessions.s1]
+  apply(cold.ctx, {})
+  const response = await cold.state.route.fetch(new Request('http://x/api/session-digest?sessionId=cold1'))
+  const body = JSON.parse(await response.text())
+  assert.equal(response.status, 200, JSON.stringify(body))
+  const material = cold.state.calls[cold.state.calls.length - 1].messages[0].content[0].text
+  assert.ok(material.includes('并完了，卡在映射口径'), 'the cached outline must be the material: ' + material.slice(0, 120))
+  assert.ok(material.includes('补 6 个字段'), material.slice(0, 200))
+  assert.ok(!material.includes('deriveMessages'), 'no live session read for a cold one')
 })
 
 await checkAsync('prose instead of JSON fails loudly, and the cache is not written', async () => {

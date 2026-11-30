@@ -32,9 +32,9 @@ function check(name, fn) {
 const region = source.match(/\/\/ #region logic([\s\S]*?)\/\/ #endregion logic/)
 assert.ok(region, 'lib/client.js must keep its // #region logic block')
 const api = new Function(
-  region[1] + '\nreturn { plain, firstSentence, relTime, relCn, fmtK, textOf, turnsOf, pendingItemsOf, goalOf, decodeDigest, mergeOpen, money, clipQuote }',
+  region[1] + '\nreturn { plain, firstSentence, relTime, relCn, fmtK, textOf, turnsOf, pendingItemsOf, goalOf, decodeDigest, mergeOpen, money, clipQuote, tidySentence }',
 )()
-const { plain, firstSentence, relTime, relCn, fmtK, textOf, turnsOf, pendingItemsOf, goalOf, decodeDigest, mergeOpen, money, clipQuote } = api
+const { plain, firstSentence, relTime, relCn, fmtK, textOf, turnsOf, pendingItemsOf, goalOf, decodeDigest, mergeOpen, money, clipQuote, tidySentence } = api
 
 console.log('\nlogic')
 
@@ -230,6 +230,13 @@ check('clipQuote() turns a selection into one quoted line', () => {
   assert.equal(clipQuote('abc', 2), 'ab…')
 })
 
+check('decodeDigest() carries the three-line card when all three parts are there', () => {
+  const d = decodeDigest({ now: 'x', card: { what: '做插件', doing: '改悬浮窗', state: '卡在宽度' } })
+  assert.deepEqual(d.card, { what: '做插件', doing: '改悬浮窗', state: '卡在宽度' })
+  assert.equal(decodeDigest({ now: 'x', card: { what: 'a', doing: 'b' } }).card, null, 'a partial card is no card')
+  assert.equal(decodeDigest({ now: 'x', card: 'junk' }).card, null)
+})
+
 check('money() keeps enough digits at these magnitudes', () => {
   assert.equal(money(0, '¥'), '¥0')
   assert.equal(money(0.0341, '¥'), '¥0.034')
@@ -273,6 +280,7 @@ check('decodeDigest() keeps the two sentences and the reported usage', () => {
     intro: '做并表',
     now: '跑完了，卡在映射。',
     open: [],
+    card: null,
     usage: { input: 3800, output: 120 },
     cost: null,
     currency: '¥',
@@ -303,6 +311,7 @@ check('decodeDigest() treats a missing intro or usage as absent, not as an error
     intro: '',
     now: 'ok',
     open: [],
+    card: null,
     usage: null,
     cost: null,
     currency: '¥',
@@ -387,13 +396,29 @@ check('client services are injected', () => {
   assert.ok(/module\.exports\.inject = \[[^\]]*'sidebarRightTabs'/.test(source))
 })
 
-check('the client never calls a model, and its only request is the digest route', () => {
+check('the client never calls a model, and every request is the digest route', () => {
   for (const forbidden of ['ctx.llm', 'session/projections', 'refreshProjections', 'remote.', 'XMLHttpRequest']) {
     assert.equal(source.includes(forbidden), false, 'found ' + forbidden)
   }
   const calls = [...source.matchAll(/\bfetch\(([^)]*)/g)].map((m) => m[1])
-  assert.equal(calls.length, 1, 'expected exactly one fetch, found ' + calls.length)
-  assert.ok(calls[0].includes('api/session-digest'), 'the one request must be the digest route: ' + calls[0])
+  assert.equal(calls.length, 2, 'the panel and the hover card each read the digest route')
+  for (const call of calls) {
+    assert.ok(call.includes('api/session-digest'), 'every request must be the digest route: ' + call)
+  }
+})
+
+check('the hover card is silent until the pointer stays', () => {
+  const at = source.indexOf('function HoverLine')
+  assert.ok(at > -1, 'HoverLine must exist')
+  assert.ok(source.indexOf('}, 300)', at) > at, 'the read must start after a 300ms dwell')
+  assert.ok(source.includes("if (phase === 'idle') return null"), 'nothing renders before that')
+})
+
+check('tidySentence() never doubles a full stop', () => {
+  assert.equal(tidySentence('做并表。'), '做并表。')
+  assert.equal(tidySentence('做并表'), '做并表。')
+  assert.equal(tidySentence('  做 并 表  '), '做 并 表。')
+  assert.equal(tidySentence(''), '')
 })
 
 check('the bundled locale metadata matches the tab name', () => {
