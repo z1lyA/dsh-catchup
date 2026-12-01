@@ -1,6 +1,6 @@
 {
   "name": "dsh-catchup",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "把会话行的悬浮卡片变成三句话：这是什么、在干什么、现在如何。",
